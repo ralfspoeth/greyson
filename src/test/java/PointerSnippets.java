@@ -66,7 +66,7 @@ void main() throws IOException {
 
     List<JsonValue> cities = people.elements()
             .stream()
-            .flatMap(cityPtr.stream())  // @highlight substring="cityPtr.stream()"
+            .flatMap(cityPtr.selector())  // @highlight substring="cityPtr.selector()"
             .toList();
     // the person with no address contributes nothing, rather than a null
     // or an exception

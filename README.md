@@ -6,7 +6,7 @@ A small, opinionated JSON library for Java.
 <dependency>
     <groupId>io.github.ralfspoeth</groupId>
     <artifactId>greyson</artifactId>
-    <version>2.4.2</version>
+    <version>2.5.0</version>
 </dependency>
 ```
 
@@ -671,6 +671,54 @@ The numbers come from
 [json-benchmarks](https://github.com/ralfspoeth/json-benchmarks), which is
 public and runnable; the comparison on correctness rather than speed lives in
 [greyson-competition](https://github.com/ralfspoeth/greyson-competition).
+
+---
+
+## What's new in 2.5.0
+
+**New: `Pointer.selector()`.** A pointer answers with an `Optional`, which
+composes with `Optional::flatMap` but not with `Stream::flatMap`, so every
+stream pipeline had to say `.map(p).flatMap(Optional::stream)` — correct, and
+noise exactly where the reader wants to see the navigation. `selector()` is
+the pointer in stream shape: `select(…)` with nothing to fan out to, and the
+analogue of `Optional::stream`, where a miss contributes no element rather
+than a null or an exception.
+
+```java
+people.elements().stream()
+        .flatMap(Pointer.parse("address/city").selector())
+        .toList();   // the records without an address are simply absent
+```
+
+It is named for what it returns rather than for an action, as
+`JsonValue.builder()` is: a value becomes a builder, a pointer becomes a
+selector. It has to live in the library because `Selector.of` is not public —
+there was no way to write it yourself.
+
+**The query documentation is now compiled.** Inline `{@snippet}` bodies are
+plain text; javadoc never compiles them. Eighteen examples across `Pointer`,
+`Selector` and `Shape` are now regions quoted from real files on the snippet
+path, which caught five that were wrong:
+
+- `Pointer`'s class example passed a `String` to `Greyson.readValue` (it takes
+  a `Reader`), wrote `parse("2/aa")` where the index marker is `[2]` — two
+  lines under a list saying so — and highlighted `stream().flatMap(p)`, which
+  does not type-check.
+- `Selector.regex`'s example asserted an element order the implementation does
+  not provide. Members are streamed unsorted and `JsonObject`'s map order is
+  salted per JVM run, so it failed about half the time while telling readers
+  the selector returns members in key order.
+- `Shape`'s class example reported `instrument/ccy` for a rootless shape, where
+  the path is just `ccy`; the `satisfying` example documented the message of
+  the inner shape rather than the one `or` actually produces at the choice
+  point; and the `or` example dropped the parentheses `explain()` emits.
+
+Those last three are *messages*, so `ShapeSnippets` asserts each one exactly:
+if `Shape`'s argument is that it tells you what is wrong and where, the
+documented examples of what it says are worth testing.
+
+The assertions in those files run only under `-ea`, by hand — nothing in the
+build executes them. Each file's header says how.
 
 ---
 

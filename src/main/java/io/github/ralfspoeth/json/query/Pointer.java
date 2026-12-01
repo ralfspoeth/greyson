@@ -33,7 +33,7 @@ import static java.util.Objects.requireNonNull;
  * The class implements {@link Function}{@code <JsonValue, Optional<JsonValue>>},
  * so it composes with {@link Optional#flatMap(Function)} directly, as above.
  * A {@link java.util.stream.Stream} wants a function to a stream rather than
- * to an {@code Optional}, which is what {@link #stream()} provides &mdash;
+ * to an {@code Optional}, which is what {@link #selector()} provides &mdash;
  * elements the pointer does not resolve against simply contribute nothing:
  * {@snippet class="PointerSnippets" region="inStream"}
  * <p>
@@ -972,19 +972,21 @@ public sealed abstract class Pointer implements Function<JsonValue, Optional<Jso
      *
      * <p>It is {@link #select(Selector)} with nothing to fan out to, and the
      * exact analogue of {@code Optional::stream}: a miss contributes no
-     * element rather than an exception or a null.
+     * element rather than an exception or a null. Named for what it returns
+     * rather than for an action, as {@link io.github.ralfspoeth.json.data.JsonValue#builder()}
+     * is &mdash; a value becomes a builder, a pointer becomes a selector.
      * {@snippet :
      * JsonArray a = null; // @replace regex="null;" replacement="..."
      * var p = Pointer.parse("address/city");
      * List<JsonValue> cities = a.elements()
      *         .stream()
-     *         .flatMap(p.stream())   // @highlight substring="p.stream()"
+     *         .flatMap(p.selector())   // @highlight substring="p.selector()"
      *         .toList();             // the records without an address are simply absent
      *}
      *
      * @return a selector of zero or one values
      */
-    public Selector stream() {
+    public Selector selector() {
         return Selector.of(v -> apply(v).stream());
     }
 
