@@ -24,46 +24,21 @@ import static java.util.Objects.requireNonNull;
  * object</li>
  * </ul>
  * Example:
+ * {@snippet class="PointerSnippets" region="parse"}
  * <p>
- * {@snippet :
- * import io.github.ralfspoeth.json.Greyson;
- * import io.github.ralfspoeth.json.data.JsonValue;
- * import io.github.ralfspoeth.json.data.JsonBoolean;
- *
- * import java.util.List;
- *
- * // given be a JSON array of five elements, two numbers and three JSON objects
- * var given = """
- *       [1, 2, {"aa": true}, {"xy": 5, "ab": 2}, {"ac": 3}]
- *       """;
- *
- * // when p matches any element beginning with the third
- * // and then each member starts with 'a'
- * Pointer p = Pointer.parse("2/aa");
- *
- * // then
- * List<JsonValue> result = Greyson.readValue(given).flatMap(p).stream().toList();
- * assert result.size() == 1; // three JSON objects...
- * assert result.getFirst() == JsonBoolean.TRUE; // the "aa" member of the third object
- *}
+ * The second approach to constructing paths is through the fluent API, which
+ * addresses the same location:
+ * {@snippet class="PointerSnippets" region="fluent"}
  * <p>
- * The second approach to constructing paths is through the fluent API, as in
- * {@snippet :
- * var p = Pointer.self().index(2).member("a");
- *}
+ * The class implements {@link Function}{@code <JsonValue, Optional<JsonValue>>},
+ * so it composes with {@link Optional#flatMap(Function)} directly, as above.
+ * A {@link java.util.stream.Stream} wants a function to a stream rather than
+ * to an {@code Optional}, which is what {@link #stream()} provides &mdash;
+ * elements the pointer does not resolve against simply contribute nothing:
+ * {@snippet class="PointerSnippets" region="inStream"}
  * <p>
- * The class implements {@link Function} such that it may be used in stream
- * pipelines easily as in
- * <p>
- * {@snippet :
- * import java.util.List;
- * import io.github.ralfspoeth.greyson.*;
- * import io.github.ralfspoeth.json.data.JsonArray;
- * import io.github.ralfspoeth.json.data.JsonValue;
- * Pointer p = Pointer.parse("..."); // @replace regex='"..."' replacement="..."
- * JsonArray a = new JsonArray(List.of()); // @replace regex='new JsonArray(List.of())' replacement='...'
- * List<JsonValue> result = a.elements().stream().flatMap(p).toList(); // @highlight substring="flatMap(p)"
- *}
+ * To fan out rather than narrow to one value, {@link #select(Selector)} takes
+ * a {@link Selector} to apply at the addressed location.
  * <p>
  * Beyond navigation, a {@code Pointer} supports the following:
  * <ul>
@@ -398,8 +373,16 @@ public sealed abstract class Pointer implements Function<JsonValue, Optional<Jso
      * A pointer segment that matches object members by regular expression
      * and yields the value associated with the lexicographically smallest
      * matching key. The name reflects its semantics: of all keys that satisfy
-     * the pattern, the {@code First} one in sorted order wins. Use
-     * {@link Selector#regex(Pattern)} when you need every match instead.
+     * the pattern, the {@code First} one in sorted order wins.
+     *
+     * <p>That rule is a determinism guarantee rather than a way to choose:
+     * a {@code Pointer} addresses one value, so the intended use is a pattern
+     * that matches at most one member, and ordering only settles what happens
+     * when it matches more than you expected. Reaching for it to pick "the
+     * alphabetically first" of several is using the tie-break as a feature.
+     * When every match is wanted, {@link Selector#regex(Pattern)} streams them
+     * — in no particular order, because there the count is the point and the
+     * sequence is not.</p>
      */
     private static final class First extends AbstractPointer {
         private final Pattern pattern;
@@ -975,6 +958,34 @@ public sealed abstract class Pointer implements Function<JsonValue, Optional<Jso
      */
     public Selector select(Selector selector) {
         return Selector.of(v -> apply(v).stream().flatMap(selector));
+    }
+
+    /**
+     * This pointer in stream shape: a {@link Selector} yielding the one value
+     * it addresses, or nothing when it does not resolve.
+     *
+     * <p>{@link #apply(Object)} answers with an {@link Optional}, which
+     * composes with {@link Optional#flatMap(Function)} but not with
+     * {@link Stream#flatMap(Function)}. Without this, every stream pipeline
+     * has to say {@code .map(p).flatMap(Optional::stream)} — correct, and
+     * noise at the point where the reader wants to see the navigation.
+     *
+     * <p>It is {@link #select(Selector)} with nothing to fan out to, and the
+     * exact analogue of {@code Optional::stream}: a miss contributes no
+     * element rather than an exception or a null.
+     * {@snippet :
+     * JsonArray a = null; // @replace regex="null;" replacement="..."
+     * var p = Pointer.parse("address/city");
+     * List<JsonValue> cities = a.elements()
+     *         .stream()
+     *         .flatMap(p.stream())   // @highlight substring="p.stream()"
+     *         .toList();             // the records without an address are simply absent
+     *}
+     *
+     * @return a selector of zero or one values
+     */
+    public Selector stream() {
+        return Selector.of(v -> apply(v).stream());
     }
 
     /**

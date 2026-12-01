@@ -26,20 +26,12 @@ import static java.util.stream.Collectors.toSet;
  *
  * <p>A {@code Shape} maps a value to the {@link Violation}s it exhibits, so
  * an empty stream means the value satisfies the description:
- * {@snippet :
- * var shape = Shape.member("isin", Shape.string())
- *         .and(Shape.member("ccy", Shape.string()));
- *
- * shape.violations(doc).forEach(System.out::println);
- * // instrument/ccy: expected string, got number
- *}
+ * {@snippet class="ShapeSnippets" region="violations"}
  *
  * <p>The same description also yields a {@link #predicate()} for stream work.
  * Because the violation stream is lazy, the predicate stops at the first problem
  * and never builds a message it will not use:
- * {@snippet :
- * var bonds = doc.children().filter(shape.predicate()).toList();
- *}
+ * {@snippet class="ShapeSnippets" region="predicate"}
  * Where {@link Selector} filters by <em>type</em> ({@link Selector#objects()},
  * {@link Selector#numbers()}, &hellip;), a {@code Shape} filters by
  * <em>shape</em> — and {@link Selector#where(Shape)} keeps that inside the
@@ -154,10 +146,7 @@ public sealed interface Shape extends Function<JsonValue, Stream<Shape.Violation
     /**
      * A short, one-line rendering of <em>this whole shape</em>, for showing a
      * description to a human:
-     * {@snippet :
-     * Shape.member("isin", Shape.string()).and(Shape.member("ccy", Shape.string())).explain();
-     * // "isin": string and "ccy": string
-     *}
+     * {@snippet class="ShapeSnippets" region="explain"}
      *
      * <p>This is deliberately <em>not</em> specified as a fragment that reads
      * correctly after the word "expected". For simple shapes it happens to —
@@ -197,14 +186,12 @@ public sealed interface Shape extends Function<JsonValue, Stream<Shape.Violation
      *
      * <p>Use it for the union-typed fields real feeds produce — a member that is
      * an array in most documents and a bare object in some:
-     * {@snippet :
-     * var positions = Shape.member("positions", Shape.array().or(Shape.object()));
-     *}
+     * {@snippet class="ShapeSnippets" region="or"}
      *
      * <p>When <em>no</em> branch holds, the result is a <b>single</b> violation at
      * the location of the choice, naming the alternatives:
      * {@snippet :
-     * // positions: expected array or object, got string
+     * // positions: expected (array or object), got string
      *}
      * The branch violations are deliberately not reported. A value that only had
      * to satisfy one alternative would otherwise accumulate a defect per branch,
@@ -271,10 +258,7 @@ public sealed interface Shape extends Function<JsonValue, Stream<Shape.Violation
     /**
      * The value equals {@code expected} — for the discriminators protocols are
      * built from, such as a version tag:
-     * {@snippet :
-     * Shape.member("jsonrpc", Shape.exact(Basic.of("2.0")));
-     * // jsonrpc: expected "2.0", got "1.0"
-     *}
+     * {@snippet class="ShapeSnippets" region="exact"}
      *
      * <p>Equality is {@link JsonValue}'s, so numbers compare <em>numerically</em>:
      * {@code exact(Basic.of(1))} is satisfied by {@code 1}, {@code 1.0} and
@@ -295,10 +279,7 @@ public sealed interface Shape extends Function<JsonValue, Stream<Shape.Violation
     /**
      * The value equals one of {@code values} — the enumerated set a field is
      * allowed to take:
-     * {@snippet :
-     * Shape.member("ccy", Shape.oneOf("USD", "EUR", "GBP"));
-     * // ccy: expected one of "EUR", "GBP", "USD", got "usd"
-     *}
+     * {@snippet class="ShapeSnippets" region="oneOf"}
      *
      * <p>Each argument goes through {@link Basic#of(Object)}, as with
      * {@link Builder.ObjectBuilder#putBasic(String, Object)}, so the common cases
@@ -325,10 +306,7 @@ public sealed interface Shape extends Function<JsonValue, Stream<Shape.Violation
      * {@link Selector#regex(Pattern)}: the pattern has to cover the whole string
      * rather than occur somewhere in it, which is what a constraint almost always
      * means. Use {@code .*} at either end for a containment test.
-     * {@snippet :
-     * Shape.member("ccy", Shape.matching("[A-Z]{3}"));
-     * // ccy: expected a string matching /[A-Z]{3}/, got "usd"
-     *}
+     * {@snippet class="ShapeSnippets" region="matching"}
      *
      * <p>A non-string fails with {@link #string()}'s own complaint, so the
      * wording comes from one place. Unlike
@@ -356,12 +334,7 @@ public sealed interface Shape extends Function<JsonValue, Stream<Shape.Violation
      * cardinality, but say nothing about a number's magnitude, a string's form,
      * or membership of a set. MCP, for instance, narrows JSON-RPC's {@code id}
      * to a string or an <em>integer</em> rather than any number:
-     * {@snippet :
-     * var whole = Shape.satisfying("a whole number",
-     *         v -> v instanceof JsonNumber(var n) && n.stripTrailingZeros().scale() <= 0);
-     * var id = Shape.optional("id", Shape.string().or(whole));
-     * // id: expected a whole number, got 1.5
-     *}
+     * {@snippet class="ShapeSnippets" region="satisfying"}
      *
      * <p>Reach for it only when nothing more specific fits. Enumerated values
      * are {@link #oneOf(Object...)} and a string's form is
@@ -407,10 +380,7 @@ public sealed interface Shape extends Function<JsonValue, Stream<Shape.Violation
      * satisfies the shape it was given. For members a document must choose
      * between — a JSON-RPC response carries {@code result} or {@code error},
      * never both and never neither:
-     * {@snippet :
-     * var response = Shape.exactlyOne(Map.of("result", result, "error", error))
-     *         .and(Shape.member("jsonrpc", Shape.exact(Basic.of("2.0"))));
-     *}
+     * {@snippet class="ShapeSnippets" region="exactlyOne"}
      *
      * <p>Presence is settled first, so the two ways of getting it wrong are
      * reported as themselves:
@@ -442,12 +412,7 @@ public sealed interface Shape extends Function<JsonValue, Stream<Shape.Violation
      * shape a protocol reaches for when absence carries its own meaning. A
      * JSON-RPC request has no {@code id} when it is a notification, and an
      * {@code id} of the wrong type must not be mistaken for one:
-     * {@snippet :
-     * var request = Shape.member("jsonrpc", Shape.string())
-     *         .and(Shape.member("method", Shape.string()))
-     *         .and(Shape.optional("id", Shape.string().or(Shape.number()).or(Shape.nul())))
-     *         .and(Shape.optional("params", Shape.array().or(Shape.object())));
-     *}
+     * {@snippet class="ShapeSnippets" region="request"}
      *
      * <p>Contrast {@link #member(String, Shape)}, where naming a member requires
      * it. Reach for {@code optional} only when absence is acceptable <em>and</em>

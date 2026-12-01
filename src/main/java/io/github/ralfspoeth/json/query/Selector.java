@@ -23,14 +23,7 @@ import static java.util.Objects.requireNonNull;
  * {@link Function Function&lt;JsonValue, Stream&lt;JsonValue&gt;&gt;}, so
  * instances drop straight into {@link Stream#flatMap(Function)}:</p>
  *
- * {@snippet :
- * import io.github.ralfspoeth.json.Greyson;
- * var _ = Greyson.readValue(src).stream()
- *     .flatMap(Selector.all())               // fan out an array, or accept a single value
- *     .flatMap(Selector.objects())           // keep only JSON objects
- *     .flatMap(Selector.regex("addr(ess)?")) // and only their address-ish members
- *     .toList();
- *}
+ * {@snippet class="SelectorSnippets" region="pipeline"}
  *
  * <p>The factories fall into three groups:</p>
  * <ul>
@@ -244,16 +237,11 @@ public sealed abstract class Selector implements Function<JsonValue, Stream<Json
      * Create a path which, when applied to a {@link JsonObject},
      * produces a stream of {@link JsonValue}s if its {@link JsonObject#members()}
      * the keys of which match the given regular expression.
-     * {@snippet :
-     * // given
-     * var o = new JsonObject(Map.of("a1", Basic.of(1), "a2", Basic.of(2), "b", Basic.of(3)));
-     * // when
-     * var aN = Selector.regex("a[0-9]"); // a0, a1, a2, ..., a9, not b
-     * // then
-     * var l = Stream.of(o).flatMap(aN).toList();
-     * var c = List.of(Basic.of(1), Basic.of(2));
-     * assert l.equals(c);
-     *}
+     * {@snippet class="SelectorSnippets" region="regex"}
+     *
+     * <p>The matching members are streamed in whatever order the object
+     * yields them, which is unspecified &mdash; this selects, it does not
+     * sort.</p>
      *
      * <p>This streams <em>every</em> matching member. When you instead want a
      * single value, use {@link Pointer#regex(Pattern)}, which resolves to the
@@ -285,13 +273,7 @@ public sealed abstract class Selector implements Function<JsonValue, Stream<Json
      * from a single value and fans out, {@code point} starts from a stream and
      * narrows each element to a single sub-value.</p>
      *
-     * {@snippet :
-     * import java.util.stream.Stream;
-     * JsonValue users = null; // @replace regex="null;" replacement="..."
-     * // From an array of user objects, pull out every "email" that is present.
-     * var emails = Selector.all().point(Pointer.self().member("email"));
-     * Stream.of(users).flatMap(emails).forEach(System.out::println);
-     *}
+     * {@snippet class="SelectorSnippets" region="point"}
      *
      * @param p a pointer applied to each value this selector produces
      * @return a stream-shaped function suitable for {@link Stream#flatMap(Function)}
@@ -309,15 +291,7 @@ public sealed abstract class Selector implements Function<JsonValue, Stream<Json
      * it folds the usual {@code flatMap(v -> f.apply(v).stream())} bridge into a
      * single step and exits the {@code JsonValue} world into a {@code Stream<T>}.</p>
      *
-     * {@snippet :
-     * import io.github.ralfspoeth.json.query.Pointer;
-     * import java.util.stream.Stream;
-     * JsonValue doc = null; // @replace regex="null;" replacement="..."
-     * // every session's "id" string, absent ones skipped
-     * var ids = Pointer.parse("sessions").select(Selector.all())
-     *         .presentValues(s -> Pointer.parse("id").stringValue(s));
-     * Stream.of(doc).flatMap(ids).forEach(System.out::println);
-     *}
+     * {@snippet class="SelectorSnippets" region="presentValues"}
      *
      * @param f   an extractor mapping each selected value to an optional result
      * @param <T> the type of the extracted values
@@ -332,17 +306,7 @@ public sealed abstract class Selector implements Function<JsonValue, Stream<Json
      * type selectors ({@link #objects()}, {@link #numbers()}, &hellip;) filter by
      * <em>type</em>, this filters by <em>shape</em> — and it stays a
      * {@code Selector}, so the selection can be narrowed further.
-     * <p>
-     * {@snippet :
-     * import io.github.ralfspoeth.json.query.Shape;
-     * JsonValue doc = null; // @replace regex="null;" replacement="..."
-     * // every element that is an object with a string "isin" and a string "ccy"
-     * var wellFormed = Selector.all().where(
-     *         Shape.member("isin", Shape.string())
-     *                 .and(Shape.member("ccy", Shape.string())));
-     * Stream.of(doc).flatMap(wellFormed).forEach(System.out::println);
-     *}
-     * <p>
+     * {@snippet class="SelectorSnippets" region="where"}x
      * Because a {@link Shape}'s violation stream is lazy, each test stops at
      * the first defect and never builds a message that is thrown away.
      *
