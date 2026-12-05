@@ -79,13 +79,19 @@
  * there is none.
  *
  * <p><b>Not the fastest</b>, though closer than it was. Parsing a 568&nbsp;kB
- * document into a tree takes about 1.6&nbsp;ms against Jackson's 1.25 and
- * Gson's 1.41, allocating 3.8&nbsp;MB against 2.1 and 3.2. What is left is
- * the data model rather than the parser: Jackson binds straight into a record
- * of {@code int} and {@code String} fields, while Greyson allocates a
+ * document into a generic tree takes about 1.76&nbsp;ms, against Jackson's
+ * 1.29 for a {@code JsonNode} and Gson's 2.23 for nested maps and lists
+ * — faster than Gson, and 1.36x Jackson, of which 0.29&nbsp;ms is reading
+ * the characters at all.
+ *
+ * <p>Binding straight into records is a different job, and Jackson is better
+ * at it: 1.25&nbsp;ms where this tree costs 1.58, allocating 2.1&nbsp;MB
+ * against 3.8. That difference is the data model rather than the parser — a
  * {@link io.github.ralfspoeth.json.data.Basic} per scalar and an immutable
- * map per object — the tree you then query and pattern-match. If JSON
- * throughput really is your bottleneck, use Jackson.
+ * map per object, because the tree is the thing you then query and
+ * pattern-match. Know the shape in advance and want records, and Jackson
+ * wins; work with data you did not define, and this is the case Greyson is
+ * for. Writing is the weaker side: 0.66&nbsp;ms against Jackson's 0.26.
  *
  * <p>Both claims are checked rather than asserted:
  * <a href="https://github.com/ralfspoeth/json-benchmarks">json-benchmarks</a>

@@ -649,27 +649,38 @@ compared. No real document comes close.
 ### Speed
 
 Greyson is not the fastest JSON library on the JVM, and is not trying to be.
-It is, since 2.4.0, close enough that the difference is unlikely to be your
-problem. Parsing a 568 kB document into an immutable tree, against the same
-work in Jackson and Gson, measured with JMH at three forks and
-`-prof gc`:
+Since 2.4.0 it is close enough that the difference is unlikely to be your
+problem.
 
-| | time | allocated |
+Parsing a 568 kB document into a generic tree — `readTree`, `readValue`,
+`fromJson(Object.class)`, all three producing something you then navigate
+rather than a bound record:
+
+| | time | throughput |
 | --- | --- | --- |
-| Jackson → records | 1.25 ms | 2.08 MB |
-| Gson → records | 1.41 ms | 3.15 MB |
-| **Greyson → `JsonValue`** | **1.62 ms** | **3.83 MB** |
+| Jackson → `JsonNode` | 1.29 ms | 419 MiB/s |
+| **Greyson → `JsonValue`** | **1.76 ms** | **308 MiB/s** |
+| Gson → `Map`/`List` | 2.23 ms | 242 MiB/s |
 
-What remains is the data model rather than the parser. Jackson binds
-straight into a record of `int` and `String` fields; Greyson allocates a
-`JsonString`, `JsonNumber` or `JsonBoolean` per scalar and an immutable map
-per object, because that tree is the thing you then query, pattern-match and
-hand around safely. If JSON throughput really is your bottleneck, use
-Jackson. Otherwise the remaining ~30% buys an algebraic data type.
+Reading the characters at all costs 0.29 ms of that, so net of I/O the gap to
+Jackson is 1.47×.
 
-The numbers come from
-[json-benchmarks](https://github.com/ralfspoeth/json-benchmarks), which is
-public and runnable; the comparison on correctness rather than speed lives in
+Binding straight into records is a different job and Jackson is better at it:
+against `Event` records it needs 1.25 ms where Greyson's tree takes 1.58 and
+allocates 3.8 MB against 2.1. That is the data model rather than the parser —
+a `JsonString`, `JsonNumber` or `JsonBoolean` per scalar and an immutable map
+per object, because the tree is the thing you then query, pattern-match and
+hand around safely. If you know the shape in advance and want it in records,
+Jackson will beat this. If you are working with data you did not define,
+that is the case Greyson is for.
+
+Writing is the weaker side: 0.66 ms against Jackson's 0.26 for the compact
+form.
+
+Measured with JMH at three forks, ten iterations, and `-prof gc`; the numbers
+come from [json-benchmarks](https://github.com/ralfspoeth/json-benchmarks),
+which is public and runnable. The comparison on correctness rather than speed
+lives in
 [greyson-competition](https://github.com/ralfspoeth/greyson-competition).
 
 ---
