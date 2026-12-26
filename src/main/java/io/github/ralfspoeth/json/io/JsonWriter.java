@@ -3,6 +3,7 @@ package io.github.ralfspoeth.json.io;
 import io.github.ralfspoeth.json.data.*;
 
 import java.io.Closeable;
+import java.io.Flushable;
 import java.io.IOException;
 import java.io.Writer;
 import java.util.Arrays;
@@ -32,9 +33,9 @@ import static java.util.Objects.requireNonNull;
 public class JsonWriter implements Closeable {
 
     private final CharSequence indentation;
-    private final Writer out;
+    private final Appendable out;
 
-    private JsonWriter(Writer out, int indentation) {
+    private JsonWriter(Appendable out, int indentation) {
         var tmp = new char[indentation];
         Arrays.fill(tmp, ' ');
         this.indentation = String.valueOf(tmp);
@@ -43,7 +44,28 @@ public class JsonWriter implements Closeable {
 
     /**
      * Instantiate new JsonWriter.
-     * @param out the writer
+     *
+     * <p>Any {@link Appendable} will do, because this only ever appends: a
+     * {@link java.io.Writer}, a {@link StringBuilder} with no wrapper around
+     * it, a {@link java.io.PrintStream}.
+     *
+     * @param out where the JSON is appended
+     */
+    public JsonWriter(Appendable out) {
+        this(out, 4);
+    }
+
+    /**
+     * Instantiate new JsonWriter on a {@link Writer}.
+     *
+     * <p>Identical to {@link #JsonWriter(Appendable)}, which a {@code Writer}
+     * satisfies. It exists only so that code compiled against 2.5.0 and
+     * earlier keeps linking: widening the parameter changed the constructor's
+     * descriptor, and a caller that is not recompiled would otherwise fail
+     * with {@code NoSuchMethodError}. Overload resolution picks this one for a
+     * {@code Writer}, so nothing about the behaviour differs.
+     *
+     * @param out where the JSON is appended
      */
     public JsonWriter(Writer out) {
         this(out, 4);
@@ -52,7 +74,7 @@ public class JsonWriter implements Closeable {
     /**
      * Serialize the {@link JsonValue} to the {@link Writer}.
      * @param elem the element to serialize, must not be {@code null}
-     * @throws IOException when the writer throws
+     * @throws IOException when the target throws
      */
     public void write(JsonValue elem) throws IOException {
         write(requireNonNull(elem), 0);
@@ -115,7 +137,7 @@ public class JsonWriter implements Closeable {
     /**
      * Serialize the {@link Builder} to the {@link Writer}.
      * @param builder the builder, must not be {@code null}
-     * @throws IOException when the writer throws
+     * @throws IOException when the target throws
      */
     public void write(Builder<? extends JsonValue> builder) throws IOException {
         write(requireNonNull(builder), 0);
@@ -176,9 +198,23 @@ public class JsonWriter implements Closeable {
         }
     }
 
+    /**
+     * Flushes and closes the target if it is capable of either.
+     *
+     * <p>An {@link Appendable} need be neither, and a {@link StringBuilder} is
+     * neither, so for those this does nothing. {@link java.io.Writer} is both.
+     * The two are tested separately rather than through {@code Writer} because
+     * {@link java.io.PrintStream} is {@link Flushable} and {@link Closeable}
+     * without being a {@code Writer} — and an unflushed {@code PrintStream}
+     * loses output silently, which is the worst way to find out.
+     */
     @Override
     public void close() throws IOException {
-        out.flush();
-        out.close();
+        if (out instanceof Flushable f) {
+            f.flush();
+        }
+        if (out instanceof Closeable c) {
+            c.close();
+        }
     }
 }

@@ -92,9 +92,12 @@
  * <h2>Resources</h2>
  *
  * <p>Both classes implement {@link java.io.Closeable} and take ownership of
- * the stream they are given: closing either closes the underlying
- * {@link java.io.Reader} or {@link java.io.Writer}, and closing a writer
- * flushes it first. Wrap them in {@code try}-with-resources, or let
+ * what they are given. Closing a {@code JsonReader} closes its
+ * {@link java.io.Reader}. Closing a {@code JsonWriter} flushes and closes its
+ * target if the target can be flushed or closed at all — it writes to any
+ * {@link java.lang.Appendable}, and a {@link java.lang.StringBuilder} is
+ * neither {@link java.io.Flushable} nor {@code Closeable}, so for that one
+ * closing does nothing. Wrap them in {@code try}-with-resources, or let
  * {@code Greyson} do it.
  *
  * @see io.github.ralfspoeth.json.Greyson

@@ -18,10 +18,10 @@ import static java.util.Objects.requireNonNull;
  * duality:
  *
  * <ul>
- * <li>{@link #readValue(Reader)} and {@link #writeValue(Writer, JsonValue)}
+ * <li>{@link #readValue(Reader)} and {@link #writeValue(Appendable, JsonValue)}
  *     for immutable values — the usual case.</li>
  * <li>{@link #readBuilder(Reader)} and
- *     {@link #writeBuilder(Writer, Builder)} for their mutable twin, when the
+ *     {@link #writeBuilder(Appendable, Builder)} for their mutable twin, when the
  *     point of reading is to edit.</li>
  * </ul>
  *
@@ -87,12 +87,22 @@ public class Greyson {
     }
 
 
+    /*
+     * The Writer overloads below are not alternatives: they delegate, and
+     * exist only so that code compiled against 2.5.0 and earlier keeps
+     * linking. Widening these parameters to Appendable changed their method
+     * descriptors, which is source-compatible but not binary-compatible --
+     * a caller that is not recompiled would fail with NoSuchMethodError.
+     * Overload resolution picks the Writer one for a Writer, so no behaviour
+     * depends on which is called.
+     */
+
     /**
-     * Serialize the {@link JsonValue} to the {@link Writer}.
-     * @param writer a writer, must not be {@code null}
+     * Serialize the {@link JsonValue} to anything that can be appended to.
+     * @param writer where the JSON is appended, must not be {@code null}
      * @param elem the element to serialize, must not be {@code null}
      */
-    public static void writeValue(Writer writer, JsonValue elem) throws UncheckedIOException {
+    public static void writeValue(Appendable writer, JsonValue elem) throws UncheckedIOException {
         try(var wrt = new JsonWriter(writer)) {
             wrt.write(requireNonNull(elem));
         } catch(IOException e) {
@@ -100,18 +110,28 @@ public class Greyson {
         }
     }
 
+    /** @see #writeValue(Appendable, JsonValue) */
+    public static void writeValue(Writer writer, JsonValue elem) throws UncheckedIOException {
+        writeValue((Appendable) writer, elem);
+    }
+
     /**
-     * Serialize the {@link Builder} to the {@link Writer}.
+     * Serialize the {@link Builder} to anything that can be appended to.
      *
-     * @param writer a writer, must not be {@code null}
+     * @param writer where the JSON is appended, must not be {@code null}
      * @param builder the builder, must not be {@code null}
-     * @throws UncheckedIOException when the writer throws an IOException
+     * @throws UncheckedIOException when the target throws an IOException
      */
-    public static void writeBuilder(Writer writer, Builder<? extends JsonValue> builder) throws UncheckedIOException {
+    public static void writeBuilder(Appendable writer, Builder<? extends JsonValue> builder) throws UncheckedIOException {
         try(var wrt = new JsonWriter(writer)) {
             wrt.write(requireNonNull(builder));
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+    }
+
+    /** @see #writeBuilder(Appendable, Builder) */
+    public static void writeBuilder(Writer writer, Builder<? extends JsonValue> builder) throws UncheckedIOException {
+        writeBuilder((Appendable) writer, builder);
     }
 }

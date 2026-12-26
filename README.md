@@ -6,7 +6,7 @@ A small, opinionated JSON library for Java.
 <dependency>
     <groupId>io.github.ralfspoeth</groupId>
     <artifactId>greyson</artifactId>
-    <version>2.5.0</version>
+    <version>2.6.0</version>
 </dependency>
 ```
 
@@ -682,6 +682,33 @@ come from [json-benchmarks](https://github.com/ralfspoeth/json-benchmarks),
 which is public and runnable. The comparison on correctness rather than speed
 lives in
 [greyson-competition](https://github.com/ralfspoeth/greyson-competition).
+
+---
+
+## What's new in 2.6.0
+
+**Writing targets any `Appendable`.** `JsonWriter` only ever appends, so
+`Writer` was more than it needed. `Appendable` is the honest parameter, and
+it means a `StringBuilder` no longer has to be wrapped in a `StringWriter`
+to receive a document:
+
+```java
+var sb = new StringBuilder();
+Greyson.writeValue(sb, doc);
+```
+
+`Writer` still works everywhere it did, and the existing overloads are kept
+rather than replaced: widening the parameter changes a method's descriptor,
+which is source-compatible but **not** binary-compatible, so code compiled
+against 2.5.0 would have failed with `NoSuchMethodError` until it was
+rebuilt. `writeValue`, `writeBuilder` and the `JsonWriter` constructor each
+have both.
+
+Closing follows what the target can actually do. `JsonWriter.close()` flushes
+if the target is `Flushable` and closes it if it is `Closeable`, so a
+`StringBuilder` is left alone, a `Writer` behaves exactly as before, and a
+`PrintStream` — which is neither a `Writer` nor previously accepted — is
+flushed rather than silently losing its last buffer.
 
 ---
 
